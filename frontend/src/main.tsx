@@ -24,6 +24,7 @@ import CourseEnrollment from './pages/admin/CourseEnrollment.js';
 
 // Staff Pages
 import StaffDashboard from './pages/staff/StaffDashboard.js';
+import LecturerDashboard from './pages/staff/LecturerDashboard.js';
 import MarksInput from './pages/staff/MarksInput.js';
 import AttendanceCheck from './pages/staff/AttendanceCheck.js';
 import AssignmentManager from './pages/staff/AssignmentManager.js';
@@ -42,7 +43,7 @@ import './index.css';
 // Guard Component to Protect Endpoints by Authentication & Roles
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: ('admin' | 'staff' | 'student')[];
+  allowedRoles?: ('admin' | 'staff' | 'student' | 'lecturer')[];
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
@@ -136,12 +137,20 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             }
           />
 
-          {/* Staff Routes */}
+          {/* Staff & Lecturer Routes */}
           <Route
             path="/staff"
             element={
               <ProtectedRoute allowedRoles={['staff']}>
                 <StaffDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/lecturer"
+            element={
+              <ProtectedRoute allowedRoles={['lecturer']}>
+                <LecturerDashboard />
               </ProtectedRoute>
             }
           />
@@ -156,7 +165,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route
             path="/staff/students"
             element={
-              <ProtectedRoute allowedRoles={['staff']}>
+              <ProtectedRoute allowedRoles={['staff', 'lecturer']}>
                 <UserManagement />
               </ProtectedRoute>
             }
@@ -172,7 +181,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route
             path="/staff/marks"
             element={
-              <ProtectedRoute allowedRoles={['staff']}>
+              <ProtectedRoute allowedRoles={['staff', 'lecturer']}>
                 <MarksInput />
               </ProtectedRoute>
             }
@@ -180,7 +189,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route
             path="/staff/attendance"
             element={
-              <ProtectedRoute allowedRoles={['staff']}>
+              <ProtectedRoute allowedRoles={['staff', 'lecturer']}>
                 <AttendanceCheck />
               </ProtectedRoute>
             }
@@ -188,7 +197,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route
             path="/staff/assignments"
             element={
-              <ProtectedRoute allowedRoles={['staff']}>
+              <ProtectedRoute allowedRoles={['staff', 'lecturer']}>
                 <AssignmentManager />
               </ProtectedRoute>
             }
@@ -196,7 +205,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route
             path="/staff/timetable"
             element={
-              <ProtectedRoute allowedRoles={['staff']}>
+              <ProtectedRoute allowedRoles={['staff', 'lecturer']}>
                 <TimetableScheduler />
               </ProtectedRoute>
             }

@@ -13,6 +13,6 @@ router.use(protect);
 
 router.get('/academic-pdf', authorize('student'), downloadAcademicReportPdf);
 router.get('/attendance-pdf', authorize('student'), downloadAttendanceReportPdf);
-router.get('/marks-excel/subject/:subjectId', authorize('admin', 'staff'), exportMarksExcel);
+router.get('/marks-excel/subject/:subjectId', authorize('admin', 'staff', 'lecturer'), exportMarksExcel);
 
 export default router;

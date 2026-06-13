@@ -20,11 +20,11 @@ const router = Router();
 router.use(protect);
 
 // Announcement Routes
-router.post('/announcements', authorize('admin', 'staff'), createAnnouncement);
+router.post('/announcements', authorize('admin', 'staff', 'lecturer'), createAnnouncement);
 router.get('/announcements', getAnnouncements);
 
 // Timetable Routes
-router.post('/timetables', authorize('admin', 'staff'), createTimetable);
+router.post('/timetables', authorize('admin', 'staff', 'lecturer'), createTimetable);
 router.get('/timetables/course/:courseId', getTimetables);
 
 // Payment Routes
@@ -35,8 +35,8 @@ router.get('/payments/student/:studentId', getPayments);
 router.get('/notifications/my', getMyNotifications);
 router.put('/notifications/read/:id', markNotificationAsRead);
 
-// User Status Management (Admin & Staff)
-router.get('/users/all', authorize('admin', 'staff'), getAllUsers);
+// User Status Management (Admin, Staff & Lecturer)
+router.get('/users/all', authorize('admin', 'staff', 'lecturer'), getAllUsers);
 router.put('/users/status/:userId', authorize('admin', 'staff'), updateUserStatus);
 router.put('/users/edit/:userId', authorize('admin', 'staff'), updateUser);
 

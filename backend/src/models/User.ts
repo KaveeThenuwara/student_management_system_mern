@@ -6,7 +6,7 @@ export interface IUser extends Document {
   lastName: string;
   email: string;
   password?: string;
-  role: 'admin' | 'staff' | 'student';
+  role: 'admin' | 'staff' | 'student' | 'lecturer';
   profileImage?: {
     data: Buffer;
     contentType: string;
@@ -29,7 +29,7 @@ const UserSchema = new Schema<IUser>(
     lastName: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, select: false },
-    role: { type: String, enum: ['admin', 'staff', 'student'], required: true },
+    role: { type: String, enum: ['admin', 'staff', 'student', 'lecturer'], required: true },
     profileImage: {
       data: Buffer,
       contentType: String,

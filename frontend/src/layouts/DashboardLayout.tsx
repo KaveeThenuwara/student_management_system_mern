@@ -85,6 +85,12 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
         { label: 'Student Roster', path: '/staff/students', icon: GraduationCap },
         { label: 'Staff Directory', path: '/staff/lecturers', icon: Users },
         { label: 'Course Enrollments', path: '/staff/enrollments', icon: ClipboardList },
+        { label: 'Timetable Scheduler', path: '/staff/timetable', icon: Calendar },
+      ];
+    } else if (role === 'lecturer') {
+      return [
+        { label: 'Dashboard', path: '/lecturer', icon: LayoutDashboard },
+        { label: 'Student Roster', path: '/staff/students', icon: GraduationCap },
         { label: 'Grades & Marks', path: '/staff/marks', icon: GraduationCap },
         { label: 'Attendance Roster', path: '/staff/attendance', icon: ClipboardList },
         { label: 'Assignments', path: '/staff/assignments', icon: BookOpen },
@@ -219,16 +225,18 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
                         </button>
                       </>
                     )}
-                    {user?.role === 'staff' && (
+                    {(user?.role === 'staff' || user?.role === 'lecturer') && (
                       <>
+                        {user?.role === 'staff' && (
+                          <button
+                            onClick={() => { navigate('/staff/users'); setPlusMenuOpen(false); }}
+                            className="w-full text-left px-4 py-2 hover:bg-slate-50 font-semibold text-slate-700"
+                          >
+                            Roster New Student
+                          </button>
+                        )}
                         <button
-                          onClick={() => { navigate('/staff/users'); setPlusMenuOpen(false); }}
-                          className="w-full text-left px-4 py-2 hover:bg-slate-50 font-semibold text-slate-700"
-                        >
-                          Roster New Student
-                        </button>
-                        <button
-                          onClick={() => { navigate('/staff'); setPlusMenuOpen(false); }}
+                          onClick={() => { navigate(user?.role === 'lecturer' ? '/lecturer' : '/staff'); setPlusMenuOpen(false); }}
                           className="w-full text-left px-4 py-2 hover:bg-slate-50 font-semibold text-slate-700"
                         >
                           Post Announcement

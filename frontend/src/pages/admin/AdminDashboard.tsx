@@ -56,7 +56,7 @@ const AdminDashboard: React.FC = () => {
 
       const allUsers = usersRes.data || [];
       const studentCount = allUsers.filter((u: any) => u.role === 'student').length;
-      const staffCount = allUsers.filter((u: any) => u.role === 'staff').length;
+      const staffCount = allUsers.filter((u: any) => u.role === 'staff' || u.role === 'lecturer').length;
 
       setStats({
         students: studentCount || 150, // Realistic default fallback for local sandbox

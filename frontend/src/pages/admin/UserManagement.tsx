@@ -11,7 +11,7 @@ interface User {
   firstName: string;
   lastName: string;
   email: string;
-  role: 'admin' | 'staff' | 'student';
+  role: 'admin' | 'staff' | 'student' | 'lecturer';
   status: 'pending' | 'active' | 'suspended' | 'disabled';
   isEmailVerified: boolean;
   phone?: string;
@@ -44,7 +44,7 @@ const UserManagement: React.FC = () => {
     lastName: '',
     email: '',
     password: '', // admin-defined initial password
-    role: isStudentView ? 'student' : isStaffView ? 'staff' : 'student',
+    role: isStudentView ? 'student' : isStaffView ? 'lecturer' : 'student',
     phone: '',
     address: '',
     gender: 'male',
@@ -60,7 +60,7 @@ const UserManagement: React.FC = () => {
   useEffect(() => {
     setFormData((prev) => ({
       ...prev,
-      role: isStudentView ? 'student' : isStaffView ? 'staff' : 'student',
+      role: isStudentView ? 'student' : isStaffView ? 'lecturer' : 'student',
     }));
   }, [location.pathname]);
 
@@ -130,7 +130,7 @@ const UserManagement: React.FC = () => {
         lastName: '',
         email: '',
         password: '',
-        role: isStudentView ? 'student' : isStaffView ? 'staff' : 'student',
+        role: isStudentView ? 'student' : isStaffView ? 'lecturer' : 'student',
         phone: '',
         address: '',
         gender: 'male',
@@ -265,12 +265,17 @@ const UserManagement: React.FC = () => {
                 <label className="text-[10px] font-bold text-slate-400 uppercase">System Role</label>
                 <select
                   value={formData.role}
-                  disabled={isStudentView || isStaffView || currentUser?.role === 'staff'}
+                  disabled={isStudentView || currentUser?.role === 'staff'}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-slate-900 disabled:opacity-70"
                 >
                   <option value="student">Student</option>
-                  {currentUser?.role === 'admin' && <option value="staff">Staff / Lecturer</option>}
+                  {currentUser?.role === 'admin' && (
+                    <>
+                      <option value="staff">Staff</option>
+                      <option value="lecturer">Lecturer</option>
+                    </>
+                  )}
                 </select>
               </div>
               <div>
@@ -327,7 +332,7 @@ const UserManagement: React.FC = () => {
             )}
 
             {/* Staff Specific Fields */}
-            {formData.role === 'staff' && (
+            {(formData.role === 'staff' || formData.role === 'lecturer') && (
               <div className="space-y-3 pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold text-indigo-600 uppercase">Staff Profile Info</span>
                 <div className="grid grid-cols-2 gap-3">
@@ -405,7 +410,7 @@ const UserManagement: React.FC = () => {
                 {(() => {
                   const filteredUsers = users.filter((u) => {
                     if (isStudentView) return u.role === 'student';
-                    if (isStaffView) return u.role === 'staff';
+                    if (isStaffView) return u.role === 'staff' || u.role === 'lecturer';
                     return true;
                   }).filter((u) =>
                     `${u.firstName} ${u.lastName} ${u.email} ${u.role}`.toLowerCase().includes(searchQuery.toLowerCase())
@@ -432,6 +437,8 @@ const UserManagement: React.FC = () => {
                               ? 'bg-rose-50 text-rose-700 border border-rose-100'
                               : u.role === 'staff'
                               ? 'bg-indigo-50 text-indigo-700 border border-indigo-100'
+                              : u.role === 'lecturer'
+                              ? 'bg-sky-50 text-sky-700 border border-sky-100'
                               : 'bg-emerald-50 text-emerald-700 border border-emerald-100'
                           }`}
                         >

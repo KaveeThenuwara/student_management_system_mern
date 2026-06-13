@@ -10,7 +10,7 @@ interface User {
   firstName: string;
   lastName: string;
   email: string;
-  role: 'admin' | 'staff' | 'student';
+  role: 'admin' | 'staff' | 'student' | 'lecturer';
   status: 'pending' | 'active' | 'suspended' | 'disabled';
   isEmailVerified: boolean;
   phone?: string;
@@ -34,7 +34,7 @@ const StaffManagement: React.FC = () => {
     lastName: '',
     email: '',
     password: '',
-    role: 'staff',
+    role: 'lecturer',
     phone: '',
     address: '',
     gender: 'male',
@@ -47,7 +47,7 @@ const StaffManagement: React.FC = () => {
     setLoading(true);
     try {
       const res = await api.get('/notice/users/all');
-      setUsers(res.data?.filter((u: User) => u.role === 'staff') || []);
+      setUsers(res.data?.filter((u: User) => u.role === 'staff' || u.role === 'lecturer') || []);
     } catch (err) {
       toast.error('Failed to load lecturers roster');
     } finally {
@@ -79,7 +79,7 @@ const StaffManagement: React.FC = () => {
       lastName: user.lastName || '',
       email: user.email || '',
       password: '', // do not update password via general edit form
-      role: 'staff',
+      role: user.role || 'lecturer',
       phone: user.phone || '',
       address: user.address || '',
       gender: user.gender || 'male',
@@ -106,7 +106,7 @@ const StaffManagement: React.FC = () => {
         lastName: '',
         email: '',
         password: '',
-        role: 'staff',
+        role: 'lecturer',
         phone: '',
         address: '',
         gender: 'male',
@@ -160,7 +160,7 @@ const StaffManagement: React.FC = () => {
                       lastName: '',
                       email: '',
                       password: '',
-                      role: 'staff',
+                      role: 'lecturer',
                       phone: '',
                       address: '',
                       gender: 'male',
@@ -226,14 +226,15 @@ const StaffManagement: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase">Staff ID (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="Auto generated"
-                    value={formData.staffId}
-                    onChange={(e) => setFormData({ ...formData, staffId: e.target.value })}
+                  <label className="text-[10px] font-bold text-slate-400 uppercase">System Role</label>
+                  <select
+                    value={formData.role}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-indigo-550"
-                  />
+                  >
+                    <option value="lecturer">Lecturer (Academic)</option>
+                    <option value="staff">Staff (Administrative)</option>
+                  </select>
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-slate-400 uppercase">Gender</label>
@@ -247,6 +248,17 @@ const StaffManagement: React.FC = () => {
                     <option value="other">Other</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">Staff ID (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="Auto generated"
+                  value={formData.staffId}
+                  onChange={(e) => setFormData({ ...formData, staffId: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-indigo-550"
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
@@ -344,8 +356,10 @@ const StaffManagement: React.FC = () => {
                       <td className="px-4 py-3 font-semibold text-slate-600">{u.staffId || 'N/A'}</td>
                       <td className="px-4 py-3 text-slate-800 font-semibold">{u.department || 'N/A'}</td>
                       <td className="px-4 py-3">
-                        <span className="bg-indigo-50 text-indigo-700 px-2.5 py-0.5 rounded-full border border-indigo-100 font-bold text-[10px]">
-                          {u.designation || 'Lecturer'}
+                        <span className={`px-2.5 py-0.5 rounded-full border font-bold text-[10px] ${
+                          u.role === 'lecturer' ? 'bg-sky-50 text-sky-700 border-sky-100' : 'bg-indigo-50 text-indigo-700 border-indigo-100'
+                        }`}>
+                          {u.designation || (u.role === 'lecturer' ? 'Lecturer' : 'Staff')}
                         </span>
                       </td>
                       <td className="px-4 py-3">

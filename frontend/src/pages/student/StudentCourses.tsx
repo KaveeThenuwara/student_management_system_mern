@@ -410,7 +410,7 @@ const StudentCourses: React.FC = () => {
               <h3 className="text-sm font-bold text-slate-800 border-b border-slate-200 pb-2">Teachers</h3>
               <div className="divide-y divide-slate-100">
                 {people
-                  .filter((p) => p.role === 'staff' || p.role === 'admin')
+                  .filter((p) => p.role === 'staff' || p.role === 'lecturer' || p.role === 'admin')
                   .map((t) => (
                     <div key={t._id} className="py-3 flex items-center gap-3">
                       <div className="h-8 w-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 border border-slate-200">

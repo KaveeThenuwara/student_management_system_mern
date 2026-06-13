@@ -5,7 +5,7 @@ export interface UserState {
   firstName: string;
   lastName: string;
   email: string;
-  role: 'admin' | 'staff' | 'student';
+  role: 'admin' | 'staff' | 'student' | 'lecturer';
   isFirstLogin: boolean;
   status: string;
 }

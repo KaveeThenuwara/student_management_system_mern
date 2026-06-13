@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from 'react';
+import { useSelector } from 'react-redux';
+import { RootState } from '../../redux/store.js';
 import api from '../../services/api.js';
 import { Calendar, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -20,20 +22,29 @@ interface TimetableEntry {
 }
 
 const StudentTimetable: React.FC = () => {
+  const { user } = useSelector((state: RootState) => state.auth);
   const [schedule, setSchedule] = useState<TimetableEntry[]>([]);
   const [loading, setLoading] = useState(false);
 
   const fetchTimetable = async () => {
+    if (!user?.id) return;
     setLoading(true);
     try {
-      // Find course enrollments and timetable
-      const enrollRes = await api.get('/academic/courses'); // Roster courses
-      const courseId = enrollRes.data[0]?._id;
+      // Get student's enrollments
+      const enrollRes = await api.get(`/academic/enrollments/${user.id}`);
+      const activeEnrollment = enrollRes.data?.find((e: any) => e.status === 'active');
+      
+      const courseId = activeEnrollment?.courseId?._id || activeEnrollment?.courseId;
+      const batchId = activeEnrollment?.batchId?._id || activeEnrollment?.batchId;
+      
       if (courseId) {
-        const scheduleRes = await api.get(`/notice/timetables/course/${courseId}`);
+        const url = batchId 
+          ? `/notice/timetables/course/${courseId}?batchId=${batchId}`
+          : `/notice/timetables/course/${courseId}`;
+        const scheduleRes = await api.get(url);
         setSchedule(scheduleRes.data || []);
       } else {
-        throw new Error('No courses found');
+        setSchedule([]);
       }
     } catch (err) {
       toast.error('Failed to load weekly timetable');
@@ -44,7 +55,7 @@ const StudentTimetable: React.FC = () => {
 
   useEffect(() => {
     fetchTimetable();
-  }, []);
+  }, [user]);
 
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -60,10 +71,10 @@ const StudentTimetable: React.FC = () => {
       <div className="glass-card rounded-2xl p-6 border border-slate-100/60 bg-white space-y-4 shadow-sm">
         <div className="flex justify-between items-center border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2">
-            <Calendar className="h-5 w-5 text-indigo-600" />
+            <Calendar className="h-5 w-5 text-indigo-650" />
             <h3 className="font-semibold text-slate-850 text-sm">Weekly Roster Calendar</h3>
           </div>
-          <button onClick={fetchTimetable} className="text-slate-400 hover:text-sky-650 transition-all">
+          <button onClick={fetchTimetable} className="text-slate-400 hover:text-indigo-650 transition-all cursor-pointer">
             <RefreshCw className="h-4 w-4" />
           </button>
         </div>

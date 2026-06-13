@@ -1,7 +1,7 @@
 import { Response, NextFunction } from 'express';
 import { AuthRequest } from '../types/index.js';
 
-export const authorize = (...roles: ('admin' | 'staff' | 'student')[]) => {
+export const authorize = (...roles: ('admin' | 'staff' | 'student' | 'lecturer')[]) => {
   return (req: AuthRequest, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ message: 'Not authorized, no user object' });

@@ -147,7 +147,7 @@ const CourseManagement: React.FC = () => {
 
       setCourses(coursesRes.data || []);
       setSubjects(subjectsRes.data || []);
-      setLecturers(usersRes.data?.filter((u: any) => u.role === 'staff') || []);
+      setLecturers(usersRes.data?.filter((u: any) => u.role === 'lecturer') || []);
     } catch (err) {
       toast.error('Failed to load course details');
     }

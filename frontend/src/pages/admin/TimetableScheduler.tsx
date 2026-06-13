@@ -76,7 +76,7 @@ const TimetableScheduler: React.FC = () => {
       setCourses(coursesRes.data || []);
 
       const usersRes = await api.get('/notice/users/all');
-      setLecturers(usersRes.data?.filter((u: any) => u.role === 'staff') || []);
+      setLecturers(usersRes.data?.filter((u: any) => u.role === 'lecturer') || []);
     } catch (err) {
       toast.error('Failed to load base directory metadata');
     } finally {

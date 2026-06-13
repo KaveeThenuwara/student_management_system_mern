@@ -113,7 +113,11 @@ export const getTimetables = async (req: AuthRequest, res: Response): Promise<vo
     
     const query: any = { courseId };
     if (batchId) {
-      query.batchId = batchId;
+      query.$or = [
+        { batchId },
+        { batchId: { $exists: false } },
+        { batchId: null }
+      ];
     }
     
     const timetable = await Timetable.find(query)
@@ -182,8 +186,8 @@ export const markNotificationAsRead = async (req: AuthRequest, res: Response): P
 export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     let users;
-    if (req.user?.role === 'staff') {
-      users = await User.find({ role: 'student' }).sort({ createdAt: -1 }).lean();
+    if (req.user?.role === 'staff' || req.user?.role === 'lecturer') {
+      users = await User.find({ role: { $in: ['student', 'staff', 'lecturer'] } }).sort({ createdAt: -1 }).lean();
     } else {
       users = await User.find().sort({ createdAt: -1 }).lean();
     }
@@ -197,7 +201,7 @@ export const getAllUsers = async (req: AuthRequest, res: Response): Promise<void
           u.guardianPhone = studentProfile.guardianPhone;
           u.guardianEmail = studentProfile.guardianEmail;
         }
-      } else if (u.role === 'staff') {
+      } else if (u.role === 'staff' || u.role === 'lecturer') {
         const staffProfile = await StaffProfile.findOne({ userId: u._id }).lean();
         if (staffProfile) {
           u.staffId = staffProfile.staffId;

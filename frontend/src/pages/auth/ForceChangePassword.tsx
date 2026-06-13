@@ -40,6 +40,8 @@ const ForceChangePassword: React.FC = () => {
         navigate('/admin');
       } else if (user?.role === 'staff') {
         navigate('/staff');
+      } else if (user?.role === 'lecturer') {
+        navigate('/lecturer');
       } else {
         navigate('/student');
       }
