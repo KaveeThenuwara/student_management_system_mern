@@ -18,6 +18,9 @@ import ResetPassword from './pages/auth/ResetPassword.js';
 import AdminDashboard from './pages/admin/AdminDashboard.js';
 import UserManagement from './pages/admin/UserManagement.js';
 import CourseManagement from './pages/admin/CourseManagement.js';
+import StaffManagement from './pages/admin/StaffManagement.js';
+import TimetableScheduler from './pages/admin/TimetableScheduler.js';
+import CourseEnrollment from './pages/admin/CourseEnrollment.js';
 
 // Staff Pages
 import StaffDashboard from './pages/staff/StaffDashboard.js';
@@ -30,6 +33,7 @@ import StudentDashboard from './pages/student/StudentDashboard.js';
 import StudentCourses from './pages/student/StudentCourses.js';
 import StudentMarks from './pages/student/StudentMarks.js';
 import StudentTimetable from './pages/student/StudentTimetable.js';
+import StudentEnrollment from './pages/student/StudentEnrollment.js';
 
 import ForceChangePassword from './pages/auth/ForceChangePassword.js';
 
@@ -92,6 +96,22 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             }
           />
           <Route
+            path="/admin/students"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <UserManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/staff"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <StaffManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/courses"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
@@ -103,10 +123,15 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             path="/admin/timetable"
             element={
               <ProtectedRoute allowedRoles={['admin']}>
-                <div className="glass-card rounded-2xl p-6 border border-slate-100 bg-white">
-                  <h3 className="font-bold text-slate-800 text-sm">Timetable Scheduler</h3>
-                  <p className="text-xs text-slate-500 mt-2">Class scheduling form triggers are hosted here.</p>
-                </div>
+                <TimetableScheduler />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/enrollments"
+            element={
+              <ProtectedRoute allowedRoles={['admin']}>
+                <CourseEnrollment />
               </ProtectedRoute>
             }
           />
@@ -125,6 +150,22 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             element={
               <ProtectedRoute allowedRoles={['staff']}>
                 <UserManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/students"
+            element={
+              <ProtectedRoute allowedRoles={['staff']}>
+                <UserManagement />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/lecturers"
+            element={
+              <ProtectedRoute allowedRoles={['staff']}>
+                <StaffManagement />
               </ProtectedRoute>
             }
           />
@@ -149,6 +190,22 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             element={
               <ProtectedRoute allowedRoles={['staff']}>
                 <AssignmentManager />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/timetable"
+            element={
+              <ProtectedRoute allowedRoles={['staff']}>
+                <TimetableScheduler />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/enrollments"
+            element={
+              <ProtectedRoute allowedRoles={['staff']}>
+                <CourseEnrollment />
               </ProtectedRoute>
             }
           />
@@ -183,6 +240,14 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentTimetable />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/student/enroll"
+            element={
+              <ProtectedRoute allowedRoles={['student']}>
+                <StudentEnrollment />
               </ProtectedRoute>
             }
           />

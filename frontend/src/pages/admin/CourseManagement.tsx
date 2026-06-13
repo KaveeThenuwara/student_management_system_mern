@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import api from '../../services/api.js';
 import toast from 'react-hot-toast';
-import { BookOpen, FolderOpen, Plus, Tag, RefreshCw, Pencil, Trash, X } from 'lucide-react';
+import { BookOpen, FolderOpen, Plus, Tag, RefreshCw, Pencil, Trash, X, Mail, Calendar } from 'lucide-react';
 
 interface Subject {
   _id: string;
   code: string;
   name: string;
   credits: number;
+  department?: string;
 }
 
 interface Course {
@@ -27,6 +28,96 @@ const CourseManagement: React.FC = () => {
   const [editingCourseId, setEditingCourseId] = useState<string | null>(null);
   const [editingSubjectId, setEditingSubjectId] = useState<string | null>(null);
 
+  // Email Composer State
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [selectedCourseForEmail, setSelectedCourseForEmail] = useState<Course | null>(null);
+  const [emailPayload, setEmailPayload] = useState({ subject: '', body: '' });
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const startEmailComposer = (course: Course) => {
+    setSelectedCourseForEmail(course);
+    setEmailPayload({ subject: `Notice: ${course.name}`, body: '' });
+    setEmailModalOpen(true);
+  };
+
+  const handleSendEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCourseForEmail) return;
+    setSendingEmail(true);
+    try {
+      await api.post(`/academic/courses/${selectedCourseForEmail._id}/email`, emailPayload);
+      toast.success('Announcement email sent to all lecturers and students successfully!');
+      setEmailModalOpen(false);
+      setSelectedCourseForEmail(null);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to dispatch emails.');
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  // Batches Modal State
+  const [batchesModalOpen, setBatchesModalOpen] = useState(false);
+  const [selectedCourseForBatches, setSelectedCourseForBatches] = useState<Course | null>(null);
+  const [batchesList, setBatchesList] = useState<Batch[]>([]);
+  const [newBatchName, setNewBatchName] = useState('');
+  const [newBatchYear, setNewBatchYear] = useState(new Date().getFullYear().toString());
+  const [newBatchIntake, setNewBatchIntake] = useState('');
+  const [newBatchStart, setNewBatchStart] = useState('');
+  const [newBatchEnd, setNewBatchEnd] = useState('');
+  const [batchesLoading, setBatchesLoading] = useState(false);
+
+  interface Batch {
+    _id: string;
+    name: string;
+    academicYear: string;
+    startDate: string;
+    endDate: string;
+    intake: string;
+  }
+
+  const openBatchesModal = async (course: Course) => {
+    setSelectedCourseForBatches(course);
+    setBatchesModalOpen(true);
+    setBatchesLoading(true);
+    try {
+      const res = await api.get(`/academic/courses/${course._id}/batches`);
+      setBatchesList(res.data || []);
+    } catch (err) {
+      toast.error('Failed to load batches');
+    } finally {
+      setBatchesLoading(false);
+    }
+  };
+
+  const handleCreateBatch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCourseForBatches) return;
+    setBatchesLoading(true);
+    try {
+      await api.post('/academic/batches', {
+        name: newBatchName,
+        academicYear: newBatchYear,
+        startDate: newBatchStart,
+        endDate: newBatchEnd,
+        intake: newBatchIntake,
+        courseId: selectedCourseForBatches._id,
+      });
+      toast.success('Batch created successfully!');
+      setNewBatchName('');
+      setNewBatchIntake('');
+      setNewBatchStart('');
+      setNewBatchEnd('');
+      // Reload batches list
+      const res = await api.get(`/academic/courses/${selectedCourseForBatches._id}/batches`);
+      setBatchesList(res.data || []);
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || 'Failed to create batch');
+    } finally {
+      setBatchesLoading(false);
+    }
+  };
+
   // Course Form State
   const [courseData, setCourseData] = useState({
     code: '',
@@ -44,6 +135,8 @@ const CourseManagement: React.FC = () => {
     description: '',
     credits: 3,
     lecturerId: '',
+    courseId: '',
+    department: 'Computer Science',
   });
 
   const fetchData = async () => {
@@ -62,7 +155,30 @@ const CourseManagement: React.FC = () => {
 
   useEffect(() => {
     fetchData();
+
+    // Load drafts on mount
+    const savedCourse = localStorage.getItem('draft_courseData');
+    if (savedCourse) {
+      try { setCourseData(JSON.parse(savedCourse)); } catch(e){}
+    }
+    const savedSubject = localStorage.getItem('draft_subjectData');
+    if (savedSubject) {
+      try { setSubjectData(JSON.parse(savedSubject)); } catch(e){}
+    }
   }, []);
+
+  // Save drafts when state changes
+  useEffect(() => {
+    if (courseData.code || courseData.name || courseData.subjects.length > 0) {
+      localStorage.setItem('draft_courseData', JSON.stringify(courseData));
+    }
+  }, [courseData]);
+
+  useEffect(() => {
+    if (subjectData.code || subjectData.name || subjectData.lecturerId) {
+      localStorage.setItem('draft_subjectData', JSON.stringify(subjectData));
+    }
+  }, [subjectData]);
 
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,6 +191,7 @@ const CourseManagement: React.FC = () => {
         await api.post('/academic/courses', courseData);
         toast.success('Course created successfully!');
       }
+      localStorage.removeItem('draft_courseData');
       setCourseData({
         code: '',
         name: '',
@@ -105,12 +222,15 @@ const CourseManagement: React.FC = () => {
         await api.post('/academic/subjects', subjectData);
         toast.success('Subject registered successfully!');
       }
+      localStorage.removeItem('draft_subjectData');
       setSubjectData({
         code: '',
         name: '',
         description: '',
         credits: 3,
         lecturerId: '',
+        courseId: '',
+        department: 'Computer Science',
       });
       fetchData();
     } catch (err: any) {
@@ -130,14 +250,22 @@ const CourseManagement: React.FC = () => {
     });
   };
 
-  const startEditSubject = (sub: Subject) => {
+  const startEditSubject = (sub: any) => {
     setEditingSubjectId(sub._id);
+    
+    // Find the course that contains this subject
+    const associatedCourse = courses.find((course) => 
+      course.subjects?.some((s) => s._id === sub._id)
+    );
+
     setSubjectData({
       code: sub.code,
       name: sub.name,
-      description: '',
+      description: sub.description || '',
       credits: sub.credits,
-      lecturerId: '',
+      lecturerId: sub.lecturerId?._id || sub.lecturerId || '',
+      courseId: associatedCourse ? associatedCourse._id : '',
+      department: sub.department || 'Computer Science',
     });
   };
 
@@ -254,7 +382,7 @@ const CourseManagement: React.FC = () => {
                   }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-900 min-h-[70px]"
                 >
-                  {subjects.map((sub) => (
+                  {subjects.filter((sub) => !sub.department || sub.department.toLowerCase() === courseData.department.toLowerCase()).map((sub) => (
                     <option key={sub._id} value={sub._id}>
                       {sub.code} - {sub.name}
                     </option>
@@ -286,7 +414,7 @@ const CourseManagement: React.FC = () => {
               <button
                 onClick={() => {
                   setEditingSubjectId(null);
-                  setSubjectData({ code: '', name: '', description: '', credits: 3, lecturerId: '' });
+                  setSubjectData({ code: '', name: '', description: '', credits: 3, lecturerId: '', courseId: '', department: 'Computer Science' });
                 }}
                 className="text-[10px] font-bold text-rose-500 flex items-center gap-1 hover:underline"
               >
@@ -333,19 +461,49 @@ const CourseManagement: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[10px] font-bold text-slate-400 uppercase">Assign Faculty Lecturer</label>
-              <select
-                value={subjectData.lecturerId}
-                onChange={(e) => setSubjectData({ ...subjectData, lecturerId: e.target.value })}
+              <label className="text-[10px] font-bold text-slate-400 uppercase">Department</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Computer Science or Marine"
+                value={subjectData.department}
+                onChange={(e) => setSubjectData({ ...subjectData, department: e.target.value })}
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-900"
-              >
-                <option value="">-- Choose Lecturer --</option>
-                {lecturers.map((lec) => (
-                  <option key={lec._id} value={lec._id}>
-                    {lec.firstName} {lec.lastName}
-                  </option>
-                ))}
-              </select>
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">Assign Faculty Lecturer</label>
+                <select
+                  value={subjectData.lecturerId}
+                  onChange={(e) => setSubjectData({ ...subjectData, lecturerId: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-900"
+                >
+                  <option value="">-- Choose Lecturer --</option>
+                  {lecturers.map((lec) => (
+                    <option key={lec._id} value={lec._id}>
+                      {lec.firstName} {lec.lastName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">Associate with Course (Optional)</label>
+                <select
+                  value={subjectData.courseId}
+                  onChange={(e) => setSubjectData({ ...subjectData, courseId: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-900"
+                  disabled={!!editingSubjectId}
+                >
+                  <option value="">-- Choose Course --</option>
+                  {courses.map((course) => (
+                    <option key={course._id} value={course._id}>
+                      {course.code} - {course.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <button
@@ -404,8 +562,22 @@ const CourseManagement: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Edit / Delete icons */}
+                {/* Actions (Email / Edit / Delete) */}
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-250/30">
+                  <button
+                    onClick={() => openBatchesModal(course)}
+                    className="p-1.5 text-indigo-650 hover:bg-indigo-50 rounded-lg transition-all"
+                    title="Manage Batches"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => startEmailComposer(course)}
+                    className="p-1.5 text-sky-600 hover:bg-sky-50 rounded-lg transition-all"
+                    title="Send Email Announcement"
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                  </button>
                   <button
                     onClick={() => startEditCourse(course)}
                     className="p-1.5 text-slate-700 hover:bg-slate-200/50 rounded-lg transition-all"
@@ -484,6 +656,193 @@ const CourseManagement: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Email Composer Modal */}
+      {emailModalOpen && selectedCourseForEmail && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-xl">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-slate-800">
+                <Mail className="h-5 w-5 text-sky-600" />
+                <div>
+                  <h3 className="font-bold text-sm">Course Announcement Email</h3>
+                  <p className="text-[10px] text-slate-400 font-semibold">Broadcasting to {selectedCourseForEmail.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEmailModalOpen(false)}
+                className="text-slate-450 hover:text-slate-900 transition-all cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSendEmail} className="space-y-4">
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">Subject</label>
+                <input
+                  type="text"
+                  required
+                  value={emailPayload.subject}
+                  onChange={(e) => setEmailPayload({ ...emailPayload, subject: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold text-slate-400 uppercase">Message Body</label>
+                <textarea
+                  rows={5}
+                  required
+                  value={emailPayload.body}
+                  onChange={(e) => setEmailPayload({ ...emailPayload, body: e.target.value })}
+                  placeholder="Type your course notice or class announcement here..."
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-sky-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(false)}
+                  className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={sendingEmail}
+                  className="flex items-center gap-1.5 bg-slate-900 hover:bg-black disabled:bg-slate-400 text-white px-5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                >
+                  {sendingEmail ? 'Sending...' : 'Send Broadcast'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Batches Management Modal */}
+      {batchesModalOpen && selectedCourseForBatches && (
+        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center z-50 p-4 animate-fade-in">
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 max-w-2xl w-full space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-slate-800">
+                <Calendar className="h-5 w-5 text-indigo-650" />
+                <div>
+                  <h3 className="font-bold text-sm">Course Batches Management</h3>
+                  <p className="text-[10px] text-slate-400 font-semibold">Course: {selectedCourseForBatches.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setBatchesModalOpen(false)}
+                className="text-slate-450 hover:text-slate-900 transition-all cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Form to Add Batch */}
+              <form onSubmit={handleCreateBatch} className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200/50">
+                <h4 className="text-xs font-bold text-slate-700">Add New Batch</h4>
+                
+                <div>
+                  <label className="text-[9px] font-bold text-slate-450 uppercase block">Batch Name</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Batch 21.1"
+                    value={newBatchName}
+                    onChange={(e) => setNewBatchName(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[9px] font-bold text-slate-450 uppercase block">Intake</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. June"
+                      value={newBatchIntake}
+                      onChange={(e) => setNewBatchIntake(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] font-bold text-slate-450 uppercase block">Academic Year</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. 2026"
+                      value={newBatchYear}
+                      onChange={(e) => setNewBatchYear(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[9px] font-bold text-slate-450 uppercase block">Start Date</label>
+                    <input
+                      type="date"
+                      required
+                      value={newBatchStart}
+                      onChange={(e) => setNewBatchStart(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] font-bold text-slate-450 uppercase block">End Date</label>
+                    <input
+                      type="date"
+                      required
+                      value={newBatchEnd}
+                      onChange={(e) => setNewBatchEnd(e.target.value)}
+                      className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={batchesLoading}
+                  className="w-full bg-slate-900 hover:bg-black disabled:bg-slate-400 text-white py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                >
+                  Create Batch
+                </button>
+              </form>
+
+              {/* Batches List */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-slate-700">Existing Batches</h4>
+                {batchesList.length === 0 ? (
+                  <p className="text-[10px] text-slate-400 italic">No batches created for this course yet.</p>
+                ) : (
+                  <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                    {batchesList.map((b) => (
+                      <div key={b._id} className="border border-slate-200 p-3 rounded-xl bg-white space-y-1 shadow-xs text-left">
+                        <div className="flex justify-between items-center">
+                          <span className="text-xs font-bold text-slate-800">{b.name}</span>
+                          <span className="text-[9px] bg-indigo-50 border border-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-bold">
+                            {b.intake} {b.academicYear}
+                          </span>
+                        </div>
+                        <p className="text-[9px] text-slate-450">
+                          Period: {new Date(b.startDate).toLocaleDateString()} - {new Date(b.endDate).toLocaleDateString()}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
   );

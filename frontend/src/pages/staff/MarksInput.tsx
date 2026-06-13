@@ -22,11 +22,28 @@ interface Exam {
 }
 
 const MarksInput: React.FC = () => {
+  interface Course {
+    _id: string;
+    code: string;
+    name: string;
+    subjects: Subject[];
+  }
+  interface Batch {
+    _id: string;
+    name: string;
+    academicYear: string;
+    intake: string;
+  }
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
 
   // Selected State
+  const [selectedCourse, setSelectedCourse] = useState('');
+  const [selectedBatch, setSelectedBatch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
   const [selectedExam, setSelectedExam] = useState('');
 
@@ -42,13 +59,10 @@ const MarksInput: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const subjectsRes = await api.get('/academic/subjects');
-      setSubjects(subjectsRes.data || []);
-
-      const usersRes = await api.get('/notice/users/all');
-      setStudents(usersRes.data?.filter((u: any) => u.role === 'student') || []);
+      const coursesRes = await api.get('/academic/courses');
+      setCourses(coursesRes.data || []);
     } catch (err) {
-      toast.error('Failed to load subjects and student rosters');
+      toast.error('Failed to load courses');
     }
   };
 
@@ -66,11 +80,52 @@ const MarksInput: React.FC = () => {
     fetchData();
   }, []);
 
+  // Sync batches and subjects when course changes
   useEffect(() => {
-    if (selectedSubject) {
-      fetchExams(selectedSubject);
+    if (selectedCourse) {
+      const courseObj = courses.find((c) => c._id === selectedCourse);
+      setSubjects(courseObj?.subjects || []);
+      setSelectedSubject('');
+      setSelectedExam('');
+      
+      const fetchCourseBatches = async () => {
+        try {
+          const res = await api.get(`/academic/courses/${selectedCourse}/batches`);
+          setBatches(res.data || []);
+          setSelectedBatch('');
+        } catch (err) {
+          toast.error('Failed to load batches');
+        }
+      };
+      fetchCourseBatches();
+    } else {
+      setSubjects([]);
+      setBatches([]);
+      setSelectedSubject('');
+      setSelectedBatch('');
+      setSelectedExam('');
     }
-  }, [selectedSubject]);
+  }, [selectedCourse, courses]);
+
+  // Load students and exams when course, batch, and subject are selected
+  useEffect(() => {
+    const fetchStudentsAndExams = async () => {
+      if (!selectedCourse || !selectedBatch || !selectedSubject) {
+        setStudents([]);
+        setExams([]);
+        setSelectedExam('');
+        return;
+      }
+      try {
+        const res = await api.get(`/academic/enrollments/course/${selectedCourse}/batch/${selectedBatch}`);
+        setStudents(res.data?.enrolledStudents || []);
+        fetchExams(selectedSubject);
+      } catch (err) {
+        toast.error('Failed to load enrolled students');
+      }
+    };
+    fetchStudentsAndExams();
+  }, [selectedCourse, selectedBatch, selectedSubject]);
 
   const handleCreateExam = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,11 +211,45 @@ const MarksInput: React.FC = () => {
 
           <form onSubmit={handleCreateExam} className="space-y-4">
             <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Course</label>
+              <select
+                value={selectedCourse}
+                onChange={(e) => setSelectedCourse(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none"
+              >
+                <option value="">-- Choose Course --</option>
+                {courses.map((c) => (
+                  <option key={c._id} value={c._id}>
+                    {c.code} - {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Batch</label>
+              <select
+                value={selectedBatch}
+                onChange={(e) => setSelectedBatch(e.target.value)}
+                disabled={!selectedCourse}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none disabled:bg-slate-100"
+              >
+                <option value="">-- Choose Batch --</option>
+                {batches.map((b) => (
+                  <option key={b._id} value={b._id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Subject</label>
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none"
+                disabled={!selectedCourse}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none disabled:bg-slate-100"
               >
                 <option value="">-- Choose Subject --</option>
                 {subjects.map((sub) => (
@@ -247,32 +336,40 @@ const MarksInput: React.FC = () => {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                {students.map((stud) => (
-                  <tr key={stud._id} className="hover:bg-slate-50/50">
-                    <td className="px-4 py-3 font-semibold text-slate-850">
-                      {stud.firstName} {stud.lastName}
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        type="number"
-                        placeholder="0"
-                        min="0"
-                        value={marksSheet[stud._id]?.marks ?? ''}
-                        onChange={(e) => handleMarkChange(stud._id, e.target.value, 'marks')}
-                        className="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none"
-                      />
-                    </td>
-                    <td className="px-4 py-3">
-                      <input
-                        type="text"
-                        placeholder="Good effort"
-                        value={marksSheet[stud._id]?.remarks ?? ''}
-                        onChange={(e) => handleMarkChange(stud._id, e.target.value, 'remarks')}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none"
-                      />
+                {students.length === 0 ? (
+                  <tr>
+                    <td colSpan={3} className="text-center py-6 text-slate-400">
+                      No students found. Please select a subject first.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  students.map((stud) => (
+                    <tr key={stud._id} className="hover:bg-slate-50/50">
+                      <td className="px-4 py-3 font-semibold text-slate-850">
+                        {stud.firstName} {stud.lastName}
+                      </td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="number"
+                          placeholder="0"
+                          min="0"
+                          value={marksSheet[stud._id]?.marks ?? ''}
+                          onChange={(e) => handleMarkChange(stud._id, e.target.value, 'marks')}
+                          className="w-24 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none"
+                        />
+                      </td>
+                      <td className="px-4 py-3">
+                        <input
+                          type="text"
+                          placeholder="Good effort"
+                          value={marksSheet[stud._id]?.remarks ?? ''}
+                          onChange={(e) => handleMarkChange(stud._id, e.target.value, 'remarks')}
+                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none"
+                        />
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

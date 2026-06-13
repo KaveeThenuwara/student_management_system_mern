@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import api from '../../services/api.js';
 import toast from 'react-hot-toast';
 import { UserPlus, ShieldAlert, CheckCircle, Ban, RefreshCw, UserCog, Search } from 'lucide-react';
@@ -16,10 +17,22 @@ interface User {
   phone?: string;
   address?: string;
   gender?: 'male' | 'female' | 'other';
+  registrationNumber?: string;
+  guardianName?: string;
+  guardianPhone?: string;
+  guardianEmail?: string;
+  staffId?: string;
+  department?: string;
+  designation?: string;
 }
 
 const UserManagement: React.FC = () => {
   const { user: currentUser } = useSelector((state: RootState) => state.auth);
+  const location = useLocation();
+
+  const isStudentView = location.pathname.includes('student');
+  const isStaffView = location.pathname.includes('staff') || location.pathname.includes('lecturer');
+
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -31,7 +44,7 @@ const UserManagement: React.FC = () => {
     lastName: '',
     email: '',
     password: '', // admin-defined initial password
-    role: 'student',
+    role: isStudentView ? 'student' : isStaffView ? 'staff' : 'student',
     phone: '',
     address: '',
     gender: 'male',
@@ -43,6 +56,13 @@ const UserManagement: React.FC = () => {
     department: 'Computer Science',
     designation: 'Lecturer',
   });
+
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      role: isStudentView ? 'student' : isStaffView ? 'staff' : 'student',
+    }));
+  }, [location.pathname]);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -58,7 +78,20 @@ const UserManagement: React.FC = () => {
 
   useEffect(() => {
     fetchUsers();
+
+    // Load drafts on mount
+    const savedUser = localStorage.getItem('draft_userFormData');
+    if (savedUser) {
+      try { setFormData(JSON.parse(savedUser)); } catch(e){}
+    }
   }, []);
+
+  // Save drafts when state changes
+  useEffect(() => {
+    if (formData.firstName || formData.lastName || formData.email) {
+      localStorage.setItem('draft_userFormData', JSON.stringify(formData));
+    }
+  }, [formData]);
 
   const startEditUser = (user: User) => {
     setEditingUserId(user._id);
@@ -71,12 +104,12 @@ const UserManagement: React.FC = () => {
       phone: user.phone || '',
       address: user.address || '',
       gender: user.gender || 'male',
-      registrationNumber: '',
-      guardianName: '',
-      guardianPhone: '',
-      staffId: '',
-      department: 'Computer Science',
-      designation: 'Lecturer',
+      registrationNumber: user.registrationNumber || '',
+      guardianName: user.guardianName || '',
+      guardianPhone: user.guardianPhone || '',
+      staffId: user.staffId || '',
+      department: user.department || 'Computer Science',
+      designation: user.designation || 'Lecturer',
     });
   };
 
@@ -91,12 +124,13 @@ const UserManagement: React.FC = () => {
         await api.post('/auth/register', formData);
         toast.success('User registered successfully! verification details dispatched.');
       }
+      localStorage.removeItem('draft_userFormData');
       setFormData({
         firstName: '',
         lastName: '',
         email: '',
         password: '',
-        role: 'student',
+        role: isStudentView ? 'student' : isStaffView ? 'staff' : 'student',
         phone: '',
         address: '',
         gender: 'male',
@@ -127,8 +161,16 @@ const UserManagement: React.FC = () => {
     <div className="space-y-8">
       {/* Page Header */}
       <div>
-        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Identity & User Management</h1>
-        <p className="text-sm text-slate-500">Add staff and student records, and toggle platform access controls.</p>
+        <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+          {isStudentView ? 'Student Directory' : isStaffView ? 'Faculty & Staff Directory' : 'Identity & User Management'}
+        </h1>
+        <p className="text-sm text-slate-500">
+          {isStudentView 
+            ? 'Manage student academic records, registration details, and platform access.' 
+            : isStaffView 
+            ? 'Manage faculty departments, designations, qualifications, and system credentials.' 
+            : 'Add staff and student records, and toggle platform access controls.'}
+        </p>
       </div>
 
       {/* Grid: Create User & Users List */}
@@ -223,7 +265,7 @@ const UserManagement: React.FC = () => {
                 <label className="text-[10px] font-bold text-slate-400 uppercase">System Role</label>
                 <select
                   value={formData.role}
-                  disabled={currentUser?.role === 'staff'}
+                  disabled={isStudentView || isStaffView || currentUser?.role === 'staff'}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-slate-900 disabled:opacity-70"
                 >
@@ -361,7 +403,11 @@ const UserManagement: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                 {(() => {
-                  const filteredUsers = users.filter((u) =>
+                  const filteredUsers = users.filter((u) => {
+                    if (isStudentView) return u.role === 'student';
+                    if (isStaffView) return u.role === 'staff';
+                    return true;
+                  }).filter((u) =>
                     `${u.firstName} ${u.lastName} ${u.email} ${u.role}`.toLowerCase().includes(searchQuery.toLowerCase())
                   );
                   if (filteredUsers.length === 0) {

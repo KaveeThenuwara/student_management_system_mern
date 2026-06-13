@@ -24,7 +24,7 @@ router.post('/announcements', authorize('admin', 'staff'), createAnnouncement);
 router.get('/announcements', getAnnouncements);
 
 // Timetable Routes
-router.post('/timetables', authorize('admin'), createTimetable);
+router.post('/timetables', authorize('admin', 'staff'), createTimetable);
 router.get('/timetables/course/:courseId', getTimetables);
 
 // Payment Routes

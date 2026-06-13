@@ -3,6 +3,24 @@ import api from '../../services/api.js';
 import toast from 'react-hot-toast';
 import { FileText, Plus, CheckSquare, Download, Calendar, RefreshCw } from 'lucide-react';
 
+interface Course {
+  _id: string;
+  code: string;
+  name: string;
+  subjects: Array<{
+    _id: string;
+    code: string;
+    name: string;
+  }>;
+}
+
+interface Batch {
+  _id: string;
+  name: string;
+  academicYear: string;
+  intake: string;
+}
+
 interface Subject {
   _id: string;
   code: string;
@@ -35,12 +53,23 @@ interface Submission {
 }
 
 const AssignmentManager: React.FC = () => {
-  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [courses, setCourses] = useState<Course[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
 
-  // Selected State
-  const [selectedSubject, setSelectedSubject] = useState('');
+  // Form State: Post Assignment
+  const [postCourse, setPostCourse] = useState('');
+  const [postBatches, setPostBatches] = useState<Batch[]>([]);
+  const [postBatch, setPostBatch] = useState('');
+  const [postSubjects, setPostSubjects] = useState<Subject[]>([]);
+  const [selectedSubject, setSelectedSubject] = useState(''); // form target subject
+
+  // View State: Submissions
+  const [viewCourse, setViewCourse] = useState('');
+  const [viewBatches, setViewBatches] = useState<Batch[]>([]);
+  const [viewBatch, setViewBatch] = useState('');
+  const [viewSubjects, setViewSubjects] = useState<Subject[]>([]);
+  const [selectedSubjectView, setSelectedSubjectView] = useState('');
   const [selectedAssignment, setSelectedAssignment] = useState('');
 
   // Assignment Creator Form
@@ -57,10 +86,10 @@ const AssignmentManager: React.FC = () => {
 
   const fetchData = async () => {
     try {
-      const res = await api.get('/academic/subjects');
-      setSubjects(res.data || []);
+      const res = await api.get('/academic/courses');
+      setCourses(res.data || []);
     } catch (err) {
-      toast.error('Failed to load subjects');
+      toast.error('Failed to load courses');
     }
   };
 
@@ -88,15 +117,69 @@ const AssignmentManager: React.FC = () => {
     fetchData();
   }, []);
 
+  // Post form course sync
   useEffect(() => {
-    if (selectedSubject) {
-      fetchAssignments(selectedSubject);
+    if (postCourse) {
+      const courseObj = courses.find((c) => c._id === postCourse);
+      setPostSubjects(courseObj?.subjects || []);
+      setSelectedSubject('');
+      
+      const fetchPostBatches = async () => {
+        try {
+          const res = await api.get(`/academic/courses/${postCourse}/batches`);
+          setPostBatches(res.data || []);
+          setPostBatch('');
+        } catch (err) {
+          toast.error('Failed to load batches');
+        }
+      };
+      fetchPostBatches();
+    } else {
+      setPostSubjects([]);
+      setPostBatches([]);
+      setSelectedSubject('');
+      setPostBatch('');
     }
-  }, [selectedSubject]);
+  }, [postCourse, courses]);
+
+  // View course sync
+  useEffect(() => {
+    if (viewCourse) {
+      const courseObj = courses.find((c) => c._id === viewCourse);
+      setViewSubjects(courseObj?.subjects || []);
+      setSelectedSubjectView('');
+      
+      const fetchViewBatches = async () => {
+        try {
+          const res = await api.get(`/academic/courses/${viewCourse}/batches`);
+          setViewBatches(res.data || []);
+          setViewBatch('');
+        } catch (err) {
+          toast.error('Failed to load batches');
+        }
+      };
+      fetchViewBatches();
+    } else {
+      setViewSubjects([]);
+      setViewBatches([]);
+      setSelectedSubjectView('');
+      setViewBatch('');
+    }
+  }, [viewCourse, courses]);
+
+  useEffect(() => {
+    if (selectedSubjectView) {
+      fetchAssignments(selectedSubjectView);
+    } else {
+      setAssignments([]);
+    }
+  }, [selectedSubjectView]);
 
   useEffect(() => {
     if (selectedAssignment) {
       fetchSubmissions(selectedAssignment);
+    } else {
+      setSubmissions([]);
     }
   }, [selectedAssignment]);
 
@@ -126,7 +209,9 @@ const AssignmentManager: React.FC = () => {
       setDescription('');
       setDueDate('');
       setAttachmentFile(null);
-      fetchAssignments(selectedSubject);
+      if (selectedSubjectView === selectedSubject) {
+        fetchAssignments(selectedSubject);
+      }
     } catch (err) {
       toast.error('Failed to post assignment');
     }
@@ -188,14 +273,48 @@ const AssignmentManager: React.FC = () => {
 
           <form onSubmit={handlePostAssignment} className="space-y-4">
             <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Course</label>
+              <select
+                value={postCourse}
+                onChange={(e) => setPostCourse(e.target.value)}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none"
+              >
+                <option value="">-- Choose Course --</option>
+                {courses.map((course) => (
+                  <option key={course._id} value={course._id}>
+                    {course.code} - {course.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Batch</label>
+              <select
+                value={postBatch}
+                onChange={(e) => setPostBatch(e.target.value)}
+                disabled={!postCourse}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none disabled:bg-slate-100"
+              >
+                <option value="">-- Choose Batch --</option>
+                {postBatches.map((b) => (
+                  <option key={b._id} value={b._id}>
+                    {b.name} ({b.intake} {b.academicYear})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label className="text-[10px] font-bold text-slate-400 uppercase mb-1 block">Subject</label>
               <select
                 value={selectedSubject}
                 onChange={(e) => setSelectedSubject(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none"
+                disabled={!postBatch}
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none disabled:bg-slate-100"
               >
                 <option value="">-- Choose Subject --</option>
-                {subjects.map((sub) => (
+                {postSubjects.map((sub) => (
                   <option key={sub._id} value={sub._id}>
                     {sub.code} - {sub.name}
                   </option>
@@ -211,7 +330,7 @@ const AssignmentManager: React.FC = () => {
                 placeholder="e.g. Laboratory Report 2"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-sky-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none"
               />
             </div>
 
@@ -223,7 +342,7 @@ const AssignmentManager: React.FC = () => {
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-sky-500"
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none"
               />
             </div>
 
@@ -261,7 +380,8 @@ const AssignmentManager: React.FC = () => {
 
             <button
               type="submit"
-              className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-black text-white py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer"
+              disabled={!selectedSubject}
+              className="w-full flex items-center justify-center gap-2 bg-slate-900 hover:bg-black disabled:bg-slate-350 text-white py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               Publish Assignment
@@ -270,22 +390,66 @@ const AssignmentManager: React.FC = () => {
         </div>
 
         {/* Submissions list and grader */}
-        <div className="glass-card rounded-2xl p-6 border border-slate-100/60 bg-white space-y-4 lg:col-span-2 shadow-sm">
-          <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+        <div className="glass-card rounded-2xl p-6 border border-slate-100/60 bg-white space-y-4 lg:col-span-2 shadow-sm h-fit">
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-3">
             <h3 className="font-semibold text-slate-800 text-sm">Student Submissions</h3>
-            <select
-              value={selectedAssignment}
-              onChange={(e) => setSelectedAssignment(e.target.value)}
-              disabled={!selectedSubject}
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-1.5 text-xs focus:outline-none focus:border-sky-500"
-            >
-              <option value="">-- Choose Assignment --</option>
-              {assignments.map((asg) => (
-                <option key={asg._id} value={asg._id}>
-                  {asg.title}
-                </option>
-              ))}
-            </select>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <select
+                value={viewCourse}
+                onChange={(e) => setViewCourse(e.target.value)}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none"
+              >
+                <option value="">-- Choose Course --</option>
+                {courses.map((course) => (
+                  <option key={course._id} value={course._id}>
+                    {course.code}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={viewBatch}
+                onChange={(e) => setViewBatch(e.target.value)}
+                disabled={!viewCourse}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none disabled:bg-slate-100"
+              >
+                <option value="">-- Choose Batch --</option>
+                {viewBatches.map((b) => (
+                  <option key={b._id} value={b._id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedSubjectView}
+                onChange={(e) => setSelectedSubjectView(e.target.value)}
+                disabled={!viewBatch}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none disabled:bg-slate-100"
+              >
+                <option value="">-- Choose Subject --</option>
+                {viewSubjects.map((sub) => (
+                  <option key={sub._id} value={sub._id}>
+                    {sub.code} - {sub.name}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedAssignment}
+                onChange={(e) => setSelectedAssignment(e.target.value)}
+                disabled={!selectedSubjectView}
+                className="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none disabled:bg-slate-100"
+              >
+                <option value="">-- Choose Assignment --</option>
+                {assignments.map((asg) => (
+                  <option key={asg._id} value={asg._id}>
+                    {asg.title}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Table */}
@@ -320,7 +484,7 @@ const AssignmentManager: React.FC = () => {
                         {sub.attachment ? (
                           <button
                             onClick={() => handleDownloadAttachment(sub._id, sub.attachment!.fileName)}
-                            className="p-1.5 text-sky-650 hover:bg-sky-50 rounded"
+                            className="p-1.5 text-sky-650 hover:bg-sky-50 rounded cursor-pointer"
                             title="Download student upload"
                           >
                             <Download className="h-4 w-4" />
@@ -349,7 +513,7 @@ const AssignmentManager: React.FC = () => {
                             setMarksObtained(sub.marksObtained?.toString() || '');
                             setFeedback(sub.feedback || '');
                           }}
-                          className="text-xs bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-600 px-2.5 py-1.5 rounded-lg border border-slate-200 transition-all font-semibold"
+                          className="text-xs bg-slate-100 hover:bg-sky-50 text-slate-700 hover:text-sky-650 px-2.5 py-1.5 rounded-lg border border-slate-200 transition-all font-semibold cursor-pointer"
                         >
                           Grade
                         </button>
@@ -364,7 +528,7 @@ const AssignmentManager: React.FC = () => {
           {/* Grading Drawer/Form */}
           {gradingSubmissionId && (
             <div className="p-4 border border-sky-100 bg-sky-50/20 rounded-2xl space-y-3 mt-4">
-              <h4 className="font-bold text-xs text-sky-800">Grade Student Submission</h4>
+              <h4 className="font-bold text-xs text-sky-850">Grade Student Submission</h4>
               <form onSubmit={handleGradeSubmission} className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                 <div>
                   <label className="text-[9px] font-bold text-slate-400 uppercase mb-1 block">Marks</label>
@@ -388,7 +552,7 @@ const AssignmentManager: React.FC = () => {
                 </div>
                 <button
                   type="submit"
-                  className="bg-slate-900 hover:bg-black text-white py-2 rounded-lg text-xs font-semibold transition-all h-[36px]"
+                  className="bg-slate-900 hover:bg-black text-white py-2 rounded-lg text-xs font-semibold transition-all h-[36px] cursor-pointer"
                 >
                   Post Evaluation
                 </button>

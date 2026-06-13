@@ -73,22 +73,28 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) => {
     if (role === 'admin') {
       return [
         { label: 'Dashboard', path: '/admin', icon: LayoutDashboard },
-        { label: 'User Management', path: '/admin/users', icon: Users },
+        { label: 'Student Directory', path: '/admin/students', icon: GraduationCap },
+        { label: 'Staff Directory', path: '/admin/staff', icon: Users },
         { label: 'Courses & Syllabus', path: '/admin/courses', icon: BookOpen },
+        { label: 'Course Enrollments', path: '/admin/enrollments', icon: ClipboardList },
         { label: 'Timetable Scheduler', path: '/admin/timetable', icon: Calendar },
       ];
     } else if (role === 'staff') {
       return [
         { label: 'Dashboard', path: '/staff', icon: LayoutDashboard },
-        { label: 'Student Roster', path: '/staff/users', icon: Users },
+        { label: 'Student Roster', path: '/staff/students', icon: GraduationCap },
+        { label: 'Staff Directory', path: '/staff/lecturers', icon: Users },
+        { label: 'Course Enrollments', path: '/staff/enrollments', icon: ClipboardList },
         { label: 'Grades & Marks', path: '/staff/marks', icon: GraduationCap },
         { label: 'Attendance Roster', path: '/staff/attendance', icon: ClipboardList },
         { label: 'Assignments', path: '/staff/assignments', icon: BookOpen },
+        { label: 'Timetable Scheduler', path: '/staff/timetable', icon: Calendar },
       ];
     } else {
       return [
         { label: 'My Dashboard', path: '/student', icon: LayoutDashboard },
         { label: 'My Classes', path: '/student/courses', icon: BookOpen },
+        { label: 'Enroll Course', path: '/student/enroll', icon: Plus },
         { label: 'Academic Grades', path: '/student/marks', icon: GraduationCap },
         { label: 'Timetable & Agenda', path: '/student/timetable', icon: Calendar },
       ];

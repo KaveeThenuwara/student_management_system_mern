@@ -5,12 +5,14 @@ import {
   getCourseById,
   updateCourse,
   deleteCourse,
+  sendCourseEmail,
   createSubject,
   getSubjects,
   updateSubject,
   deleteSubject,
   enrollStudent,
   getStudentEnrollments,
+  getStudentsBySubject,
   logAttendance,
   getAttendanceBySubject,
   getMyAttendance,
@@ -19,6 +21,11 @@ import {
   publishResults,
   getMyMarks,
   getSubjectMarks,
+  createBatch,
+  getBatchesByCourse,
+  updateBatch,
+  getStudentsByCourseAndBatch,
+  removeEnrollment,
 } from '../controllers/academicController.js';
 import { protect } from '../middleware/authMiddleware.js';
 import { authorize } from '../middleware/roleMiddleware.js';
@@ -33,6 +40,7 @@ router.get('/courses', getCourses);
 router.get('/courses/:id', getCourseById);
 router.put('/courses/:id', authorize('admin'), updateCourse);
 router.delete('/courses/:id', authorize('admin'), deleteCourse);
+router.post('/courses/:courseId/email', authorize('admin', 'staff'), sendCourseEmail);
 
 // Subject Routes
 router.post('/subjects', authorize('admin'), createSubject);
@@ -40,9 +48,17 @@ router.get('/subjects', getSubjects);
 router.put('/subjects/:id', authorize('admin'), updateSubject);
 router.delete('/subjects/:id', authorize('admin'), deleteSubject);
 
+// Batch Routes
+router.post('/batches', authorize('admin'), createBatch);
+router.get('/courses/:courseId/batches', getBatchesByCourse);
+router.put('/batches/:id', authorize('admin'), updateBatch);
+
 // Enrollment Routes
-router.post('/enrollments', authorize('admin'), enrollStudent);
+router.post('/enrollments', authorize('admin', 'staff', 'student'), enrollStudent);
 router.get('/enrollments/:studentId', getStudentEnrollments);
+router.get('/enrollments/course/:courseId/batch/:batchId', authorize('admin', 'staff'), getStudentsByCourseAndBatch);
+router.delete('/enrollments/:id', authorize('admin', 'staff'), removeEnrollment);
+router.get('/students/subject/:subjectId', authorize('admin', 'staff'), getStudentsBySubject);
 
 // Attendance Routes
 router.post('/attendance', authorize('admin', 'staff'), logAttendance);

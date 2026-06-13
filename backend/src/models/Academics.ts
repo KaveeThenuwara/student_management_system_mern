@@ -6,6 +6,7 @@ export interface ISubject extends Document {
   name: string;
   description?: string;
   credits: number;
+  department: string;
   lecturerId: mongoose.Types.ObjectId; // User (role: staff)
   createdAt: Date;
   updatedAt: Date;
@@ -17,6 +18,7 @@ const SubjectSchema = new Schema<ISubject>(
     name: { type: String, required: true, trim: true },
     description: { type: String },
     credits: { type: Number, required: true, min: 1 },
+    department: { type: String, required: true, default: 'Computer Science', trim: true },
     lecturerId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   },
   { timestamps: true }
@@ -50,10 +52,37 @@ const CourseSchema = new Schema<ICourse>(
 
 export const Course = mongoose.model<ICourse>('Course', CourseSchema);
 
+// Batch Schema & Interface
+export interface IBatch extends Document {
+  name: string;
+  academicYear: string;
+  startDate: Date;
+  endDate: Date;
+  intake: string;
+  courseId: mongoose.Types.ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const BatchSchema = new Schema<IBatch>(
+  {
+    name: { type: String, required: true, trim: true },
+    academicYear: { type: String, required: true, trim: true },
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    intake: { type: String, required: true, trim: true },
+    courseId: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+  },
+  { timestamps: true }
+);
+
+export const Batch = mongoose.model<IBatch>('Batch', BatchSchema);
+
 // Enrollment Schema & Interface
 export interface IEnrollment extends Document {
   studentId: mongoose.Types.ObjectId; // User (role: student)
   courseId: mongoose.Types.ObjectId; // Course
+  batchId?: mongoose.Types.ObjectId; // Batch (optional for fallback/legacy seeds)
   status: 'active' | 'completed' | 'dropped';
   enrolledAt: Date;
   completedAt?: Date;
@@ -65,6 +94,7 @@ const EnrollmentSchema = new Schema<IEnrollment>(
   {
     studentId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     courseId: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+    batchId: { type: Schema.Types.ObjectId, ref: 'Batch' },
     status: { type: String, enum: ['active', 'completed', 'dropped'], default: 'active' },
     enrolledAt: { type: Date, default: Date.now },
     completedAt: { type: Date },
@@ -72,8 +102,8 @@ const EnrollmentSchema = new Schema<IEnrollment>(
   { timestamps: true }
 );
 
-// Unique compound index so a student can't enroll in the same course twice active
-EnrollmentSchema.index({ studentId: 1, courseId: 1 }, { unique: true });
+// Unique compound index so a student can't enroll in the same course and batch twice
+EnrollmentSchema.index({ studentId: 1, courseId: 1, batchId: 1 }, { unique: true });
 
 export const Enrollment = mongoose.model<IEnrollment>('Enrollment', EnrollmentSchema);
 

@@ -17,28 +17,86 @@ interface Subject {
 }
 
 const AttendanceCheck: React.FC = () => {
+  interface Course {
+    _id: string;
+    code: string;
+    name: string;
+    subjects: Subject[];
+  }
+  interface Batch {
+    _id: string;
+    name: string;
+    academicYear: string;
+    intake: string;
+  }
+
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [batches, setBatches] = useState<Batch[]>([]);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
+  
+  const [selectedCourse, setSelectedCourse] = useState('');
+  const [selectedBatch, setSelectedBatch] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('');
+  
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [attendanceSheet, setAttendanceSheet] = useState<{ [studentId: string]: 'present' | 'absent' | 'late' }>({});
   const [loading, setLoading] = useState(false);
 
-  const fetchRosters = async () => {
+  const fetchInitialData = async () => {
     try {
-      const subjectsRes = await api.get('/academic/subjects');
-      setSubjects(subjectsRes.data || []);
-      
-      const usersRes = await api.get('/notice/users/all');
-      setStudents(usersRes.data?.filter((u: any) => u.role === 'student') || []);
+      const coursesRes = await api.get('/academic/courses');
+      setCourses(coursesRes.data || []);
     } catch (err) {
-      toast.error('Failed to load subject and student rosters');
+      toast.error('Failed to load courses');
     }
   };
 
   useEffect(() => {
-    fetchRosters();
+    fetchInitialData();
   }, []);
+
+  // Sync batches and subjects when course changes
+  useEffect(() => {
+    if (selectedCourse) {
+      const courseObj = courses.find((c) => c._id === selectedCourse);
+      setSubjects(courseObj?.subjects || []);
+      setSelectedSubject('');
+      
+      const fetchCourseBatches = async () => {
+        try {
+          const res = await api.get(`/academic/courses/${selectedCourse}/batches`);
+          setBatches(res.data || []);
+          setSelectedBatch('');
+        } catch (err) {
+          toast.error('Failed to load batches');
+        }
+      };
+      fetchCourseBatches();
+    } else {
+      setSubjects([]);
+      setBatches([]);
+      setSelectedSubject('');
+      setSelectedBatch('');
+    }
+  }, [selectedCourse, courses]);
+
+  // Load students when course, batch, and subject are selected
+  useEffect(() => {
+    const fetchStudents = async () => {
+      if (!selectedCourse || !selectedBatch || !selectedSubject) {
+        setStudents([]);
+        return;
+      }
+      try {
+        const res = await api.get(`/academic/enrollments/course/${selectedCourse}/batch/${selectedBatch}`);
+        setStudents(res.data?.enrolledStudents || []);
+      } catch (err) {
+        toast.error('Failed to load enrolled students');
+      }
+    };
+    fetchStudents();
+  }, [selectedCourse, selectedBatch, selectedSubject]);
 
   const handleStatusChange = (studentId: string, status: 'present' | 'absent' | 'late') => {
     setAttendanceSheet((prev) => ({
@@ -61,7 +119,6 @@ const AttendanceCheck: React.FC = () => {
 
     setLoading(true);
     try {
-      // Loop and submit to backend (logAttendance handles upserts)
       for (const student of students) {
         await api.post('/academic/attendance', {
           studentId: student._id,
@@ -86,14 +143,48 @@ const AttendanceCheck: React.FC = () => {
         <p className="text-sm text-slate-500">Record classroom presence and track student compliance details.</p>
       </div>
 
-      {/* Select Subject and Date Bar */}
-      <div className="glass-card rounded-2xl p-6 border border-slate-100/60 bg-white grid grid-cols-1 md:grid-cols-3 gap-4 shadow-sm items-end">
+      {/* Select Course, Batch, Subject, and Date Bar */}
+      <div className="glass-card rounded-2xl p-6 border border-slate-100/60 bg-white grid grid-cols-1 md:grid-cols-5 gap-4 shadow-sm items-end">
+        <div>
+          <label className="text-[10px] font-bold text-slate-450 uppercase mb-1.5 block">Select Course</label>
+          <select
+            value={selectedCourse}
+            onChange={(e) => setSelectedCourse(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-800"
+          >
+            <option value="">-- Choose Course --</option>
+            {courses.map((c) => (
+              <option key={c._id} value={c._id}>
+                {c.code} - {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="text-[10px] font-bold text-slate-450 uppercase mb-1.5 block">Select Batch</label>
+          <select
+            value={selectedBatch}
+            onChange={(e) => setSelectedBatch(e.target.value)}
+            disabled={!selectedCourse}
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-800 disabled:bg-slate-100"
+          >
+            <option value="">-- Choose Batch --</option>
+            {batches.map((b) => (
+              <option key={b._id} value={b._id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div>
           <label className="text-[10px] font-bold text-slate-450 uppercase mb-1.5 block">Select Subject</label>
           <select
             value={selectedSubject}
             onChange={(e) => setSelectedSubject(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-800"
+            disabled={!selectedCourse}
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-slate-800 disabled:bg-slate-100"
           >
             <option value="">-- Choose Subject --</option>
             {subjects.map((sub) => (
@@ -118,7 +209,7 @@ const AttendanceCheck: React.FC = () => {
 
         <button
           onClick={handleSubmitAttendance}
-          disabled={loading || !selectedSubject}
+          disabled={loading || !selectedSubject || !selectedBatch}
           className="bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer h-[42px]"
         >
           <ClipboardCheck className="h-4 w-4" />

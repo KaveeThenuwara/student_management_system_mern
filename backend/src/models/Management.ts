@@ -3,6 +3,7 @@ import mongoose, { Schema, Document } from 'mongoose';
 // Timetable Schema & Interface
 export interface ITimetable extends Document {
   courseId: mongoose.Types.ObjectId; // Course
+  batchId?: mongoose.Types.ObjectId; // Batch
   subjectId: mongoose.Types.ObjectId; // Subject
   dayOfWeek: 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday' | 'Sunday';
   startTime: string; // e.g. "09:00"
@@ -16,6 +17,7 @@ export interface ITimetable extends Document {
 const TimetableSchema = new Schema<ITimetable>(
   {
     courseId: { type: Schema.Types.ObjectId, ref: 'Course', required: true },
+    batchId: { type: Schema.Types.ObjectId, ref: 'Batch' },
     subjectId: { type: Schema.Types.ObjectId, ref: 'Subject', required: true },
     dayOfWeek: {
       type: String,
