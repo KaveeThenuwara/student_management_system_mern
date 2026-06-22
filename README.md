@@ -154,7 +154,7 @@ student-management-system/
 ## 1️⃣ Clone Repository
 
 ```bash
-git clone https://github.com/your-username/student-management-system.git
+https://github.com/KaveeThenuwara/student_management_system_mern.git
 
 cd student-management-system
 ```
